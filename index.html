@@ -107,18 +107,14 @@
   }
   .sentence {
     display: inline;
-    opacity: 0;
-    transform: translateY(10px);
-    transition: opacity 0.8s ease, transform 0.8s ease;
-  }
-  .sentence.visible {
-    opacity: 1;
-    transform: translateY(0);
   }
 
   @keyframes fadeIn {
-    from { opacity:0; transform: translateY(8px); }
-    to   { opacity:1; transform: translateY(0); }
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  #content.fading {
+    animation: fadeIn 3s ease forwards;
   }
 
   /* PINNED FOOTER */
@@ -240,19 +236,6 @@ const DAYS = [{"day": 1, "dateLabel": "January 1", "type": "text_only", "title":
 const MAX_BACK = 7;
 let offset = 0;
 
-let sentenceTimers = [];
-
-function clearSentenceTimers() {
-  sentenceTimers.forEach(t => clearTimeout(t));
-  sentenceTimers = [];
-}
-
-function splitSentences(text) {
-  // Split on sentence-ending punctuation, keep the punctuation
-  const raw = text.match(/[^.!?]+[.!?]+[\'\"]?|[^.!?]+$/g) || [text];
-  return raw.map(s => s.trim()).filter(s => s.length > 0);
-}
-
 function getDayIndex(offsetDays) {
   const now = new Date();
   const start = new Date(now.getFullYear(), 0, 0);
@@ -269,14 +252,6 @@ function autoSizeText() {
   const mainEl = document.getElementById('main-text');
   const availH = contentEl.clientHeight - 20;
 
-  // Use visibility:hidden so spans take up space for measurement but stay invisible
-  const spans = mainEl.querySelectorAll('.sentence');
-  spans.forEach(s => {
-    s.style.visibility = 'hidden';
-    s.style.transition = 'none';
-  });
-
-  // Step font size down from max until content fits
   let fs = 30;
   const minFs = 13;
   while (fs >= minFs) {
@@ -284,12 +259,6 @@ function autoSizeText() {
     if (mainEl.scrollHeight <= availH) break;
     fs -= 0.5;
   }
-
-  // Restore — spans go back to CSS-controlled state (opacity:0, invisible)
-  spans.forEach(s => {
-    s.style.visibility = '';
-    s.style.transition = '';
-  });
 }
 
 function render() {
@@ -314,18 +283,9 @@ function render() {
     combined = combined + ' ' + entry.answer;
   }
 
-  // Build sentence spans for staggered fade-in
-  const mainEl = document.getElementById('main-text');
-  mainEl.innerHTML = '';
-  clearSentenceTimers();
-
-  const sentences = splitSentences(combined);
-  sentences.forEach((s, i) => {
-    const span = document.createElement('span');
-    span.className = 'sentence';
-    span.textContent = s + (i < sentences.length - 1 ? ' ' : '');
-    mainEl.appendChild(span);
-  });
+  // Set text content
+  const mainEl2 = document.getElementById('main-text');
+  mainEl2.textContent = combined;
 
   // Nav label
   const navLabel = document.getElementById('nav-label');
@@ -333,19 +293,17 @@ function render() {
   else if (offset === -1) navLabel.textContent = 'YESTERDAY';
   else navLabel.textContent = Math.abs(offset) + ' DAYS AGO';
 
-  document.getElementById('btn-prev').disabled = false;
-  document.getElementById('btn-next').disabled = false;
+  document.getElementById('btn-prev').disabled = (offset <= -MAX_BACK);
+  document.getElementById('btn-next').disabled = (offset >= 0);
 
-  // Two rAF frames: layout settles → size → stagger fade-in
+  // Size then fade in content
+  const contentEl2 = document.getElementById('content');
+  contentEl2.style.opacity = '0';
+  contentEl2.style.animation = 'none';
   requestAnimationFrame(() => requestAnimationFrame(() => {
     autoSizeText();
-    const allSpans = mainEl.querySelectorAll('.sentence');
-    allSpans.forEach((span, i) => {
-      const t = setTimeout(() => {
-        span.classList.add('visible');
-      }, 300 + i * 1500);
-      sentenceTimers.push(t);
-    });
+    void contentEl2.offsetWidth;
+    contentEl2.style.animation = 'fadeIn 3s ease forwards';
   }));
 }
 
@@ -353,15 +311,13 @@ function render() {
 
 function navigate(dir) {
   const newOffset = offset + dir;
-  // limit removed temporarily
+  if (newOffset > 0 || newOffset < -MAX_BACK) return;
   offset = newOffset;
   render();
 }
 
-// Re-size on viewport change (keyboard, rotation, browser bar show/hide)
-window.addEventListener('resize', () => {
-  requestAnimationFrame(() => requestAnimationFrame(autoSizeText));
-});
+// Re-size on viewport change
+window.addEventListener('resize', autoSizeText);
 
 // Swipe support
 let touchStartX = 0;
