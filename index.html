@@ -222,6 +222,22 @@
     margin-top: 4px;
   }
   .gate-link:hover { color: rgba(255,255,255,0.90); }
+  .gate-preview-btn {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.30);
+    color: rgba(255,255,255,0.45);
+    font-family: 'Caveat', cursive;
+    font-size: clamp(13px, 3.2vw, 16px);
+    padding: 7px 20px;
+    border-radius: 20px;
+    cursor: pointer;
+    margin-top: 2px;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .gate-preview-btn:hover {
+    color: rgba(255,255,255,0.70);
+    border-color: rgba(255,255,255,0.50);
+  }
 </style>
 </head>
 <body>
@@ -257,6 +273,7 @@
       <div class="gate-logo">Just Breathe</div>
       <div class="gate-divider"></div>
       <div class="gate-msg">Oops. It’s been a little while.<br>Looks like you need to rescan<br>the QR code to see today’s<br>wellness tip.</div>
+      <button class="gate-preview-btn" onclick="resetGatePreview()">Tap to reset &amp; preview</button>
       <a class="gate-link" href="https://www.yourdailyqr.com" target="_blank">www.yourdailyqr.com</a>
     </div>
   </div>
@@ -264,35 +281,53 @@
 
 <script>
 // ── SCAN GATE: Rolling 72-hour inactivity timer ──
-const GATE_KEY = 'jb_last_view';
+const GATE_KEY = 'ydq_justbreathe_last_view_ts';
 const GATE_MS = 72 * 60 * 60 * 1000;
 
 function checkGate() {
   const now = Date.now();
   const raw = localStorage.getItem(GATE_KEY);
+
   if (!raw) {
-    // Rule 1: No stamp — set it, show content
+    // Rule 1: No stamp — set it, show content normally
     localStorage.setItem(GATE_KEY, now.toString());
     return false;
   }
+
   const elapsed = now - parseInt(raw, 10);
+
   if (elapsed < GATE_MS) {
-    // Rule 2: Within 72h — reset stamp, show content
+    // Rule 2: Within 72h — reset stamp, show content normally
     localStorage.setItem(GATE_KEY, now.toString());
     return false;
   } else {
-    // Rule 3: 72h+ — clear stamp, show gate
+    // Rule 3: 72h+ — clear stamp, show gate screen, block content
     localStorage.removeItem(GATE_KEY);
     return true;
   }
 }
 
+function showGate() {
+  document.getElementById('gate').classList.add('active');
+  document.getElementById('scrim').style.visibility = 'hidden';
+  document.getElementById('bg').style.opacity = '0';
+}
+
 function initGate() {
-  if (checkGate()) {
-    document.getElementById('gate').classList.add('active');
-    document.getElementById('scrim').style.visibility = 'hidden';
-    document.getElementById('bg').style.opacity = '0';
+  if (checkGate()) showGate();
+}
+
+// Re-check when tab becomes visible again (covers long background sessions)
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible') {
+    if (checkGate()) showGate();
   }
+});
+
+// Testing convenience: clear gate key and reload
+function resetGatePreview() {
+  localStorage.removeItem(GATE_KEY);
+  location.reload();
 }
 
 
