@@ -124,15 +124,17 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-    padding: 12px 20px 18px;
+    gap: 4px;
+    padding: 10px 14px 16px;
     border-top: 1px solid rgba(255,255,255,0.25);
   }
 
   .nav-row {
     display: flex;
     align-items: center;
-    gap: 18px;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0 6px;
   }
 
   .nav-btn {
@@ -281,6 +283,7 @@
 
 <script>
 // ── SCAN GATE: Rolling 72-hour inactivity timer ──
+// Gate key unique to this product — won't collide with other YDQR products
 const GATE_KEY = 'ydq_justbreathe_last_view_ts';
 const GATE_MS = 72 * 60 * 60 * 1000;
 
@@ -289,21 +292,21 @@ function checkGate() {
   const raw = localStorage.getItem(GATE_KEY);
 
   if (!raw) {
-    // Rule 1: No stamp — set it, show content normally
+    // Rule 1: No stamp — fresh open (QR scan or URL). Set stamp, show content.
     localStorage.setItem(GATE_KEY, now.toString());
-    return false;
+    return false; // no gate
   }
 
   const elapsed = now - parseInt(raw, 10);
 
   if (elapsed < GATE_MS) {
-    // Rule 2: Within 72h — reset stamp, show content normally
+    // Rule 2: Within 72h — rolling reset. Show content.
     localStorage.setItem(GATE_KEY, now.toString());
-    return false;
+    return false; // no gate
   } else {
-    // Rule 3: 72h+ — clear stamp, show gate screen, block content
+    // Rule 3: 72h+ elapsed — clear stamp and show gate. User must rescan.
     localStorage.removeItem(GATE_KEY);
-    return true;
+    return true; // show gate
   }
 }
 
@@ -317,14 +320,15 @@ function initGate() {
   if (checkGate()) showGate();
 }
 
-// Re-check when tab becomes visible again (covers long background sessions)
+// Rule 4 (visibility): Re-check when tab comes back to foreground.
+// Covers users who left the tab open in the background for 72h+.
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible') {
     if (checkGate()) showGate();
   }
 });
 
-// Testing convenience: clear gate key and reload
+// Testing/preview convenience — not shown prominently to end users.
 function resetGatePreview() {
   localStorage.removeItem(GATE_KEY);
   location.reload();
